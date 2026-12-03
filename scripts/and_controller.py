@@ -1,5 +1,7 @@
 import os
 import subprocess
+import shlex
+from pathlib import PurePosixPath
 import xml.etree.ElementTree as ET
 
 from config import load_config
@@ -18,7 +20,7 @@ class AndroidElement:
 
 def execute_adb(adb_command):
 
-    result = subprocess.run(adb_command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    result = subprocess.run(adb_command, shell=isinstance(adb_command, str), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
     if result.returncode == 0: 
         return result.stdout.strip() 
@@ -27,13 +29,17 @@ def execute_adb(adb_command):
     return "ERROR"
 
 def list_all_devices():
-    adb_command = "adb devices" 
+    adb_command = ["adb", "devices"]
     device_list = []
-    result = execute_adb(adb_command)
-    if result != "ERROR": 
-        devices = result.split("\n")[1:] 
-        for d in devices:
-            device_list.append(d.split()[0])
+    try:
+        result = execute_adb(adb_command)
+    except FileNotFoundError:
+        print_with_color("Install Android platform-tools and add adb to PATH.", "red")
+        return []
+    for line in result.splitlines():
+        fields = line.split()
+        if len(fields) == 2 and fields[1] == "device":
+            device_list.append(fields[0])
 
     return device_list
 
@@ -106,51 +112,22 @@ class AndroidController:
             return map(int, result.split(": ")[1].split("x"))
         return 0, 0
 
-    def get_screenshot(self, prefix, save_dir): 
-        count = 0
-        while True:   
-            try:
-                
-                cap_command = f"adb -s {self.device} shell screencap -p " \
-                            f"{os.path.join(self.screenshot_dir, prefix + '.png').replace(self.backslash, '/')}"
-                
-                pull_command = f"adb -s {self.device} pull " \
-                            f"{os.path.join(self.screenshot_dir, prefix + '.png').replace(self.backslash, '/')} " \
-                            f"{os.path.join(save_dir, prefix + '.png')}"
-                result = execute_adb(cap_command)
-                if result != "ERROR":
-                    result = execute_adb(pull_command)
-                    if result != "ERROR":
-                        return os.path.join(save_dir, prefix + ".png")
-            except:
-                count += 1
-                if count > 10:
-                    break
+    def _capture(self, remote_dir, filename, save_dir, command):
+        remote = str(PurePosixPath(remote_dir) / filename)
+        local = os.path.join(save_dir, filename)
+        adb = ["adb", "-s", self.device]
+        for _ in range(3):
+            if execute_adb(adb + ["shell", *command, shlex.quote(remote)]) == "ERROR":
                 continue
-        return result
+            if execute_adb(adb + ["pull", remote, local]) != "ERROR":
+                return local
+        return "ERROR"
+
+    def get_screenshot(self, prefix, save_dir):
+        return self._capture(self.screenshot_dir, prefix + ".png", save_dir, ["screencap", "-p"])
 
     def get_xml(self, prefix, save_dir):
-        count = 0
-        while True:   
-            try:
-                
-                dump_command = f"adb -s {self.device} shell uiautomator dump " \
-                            f"{os.path.join(self.xml_dir, prefix + '.xml').replace(self.backslash, '/')}"
-                
-                pull_command = f"adb -s {self.device} pull " \
-                            f"{os.path.join(self.xml_dir, prefix + '.xml').replace(self.backslash, '/')} " \
-                            f"{os.path.join(save_dir, prefix + '.xml')}"
-                result = execute_adb(dump_command)
-                if result != "ERROR":
-                    result = execute_adb(pull_command)
-                    if result != "ERROR":
-                        return os.path.join(save_dir, prefix + ".xml")
-            except:
-                count += 1
-                if count > 10:
-                    break
-                continue
-        return result
+        return self._capture(self.xml_dir, prefix + ".xml", save_dir, ["uiautomator", "dump"])
 
     def back(self): 
         adb_command = f"adb -s {self.device} shell input keyevent KEYCODE_BACK"

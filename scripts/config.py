@@ -1,10 +1,14 @@
 import os
+from pathlib import Path
+
 import yaml
 
 
-def load_config(config_path="/home/yinxiaoran/data/PhoneAgent/OurAgent/Smartphone-Agent-world-model/config.yaml"):
-    configs = dict(os.environ)
-    with open(config_path, "r") as file:
-        yaml_data = yaml.safe_load(file)
-    configs.update(yaml_data)
-    return configs
+def load_config(config_path=None):
+    if config_path is None:
+        config_path = Path(__file__).resolve().parents[1] / "config.yaml"
+    with Path(config_path).open(encoding="utf-8") as file:
+        settings = {**os.environ, **yaml.safe_load(file)}
+    if os.environ.get("OPENAI_API_KEY"):
+        settings["OPENAI_API_KEY"] = os.environ["OPENAI_API_KEY"]
+    return settings

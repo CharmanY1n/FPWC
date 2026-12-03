@@ -1,6 +1,7 @@
-argparse
 colorama
 opencv-python
 pyshine
 pyyaml
 requests
+openai>=1
+Pillow

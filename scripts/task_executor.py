@@ -1,4 +1,5 @@
-import argparse 
+import subprocess
+from pathlib import Path
 import ast 
 import datetime 
 import json 
@@ -14,11 +15,11 @@ import prompts
 from config import load_config
 from and_controller import list_all_devices, AndroidController, traverse_tree
 from model import (
-    ask_gpt4v, parse_explore_rsp, parse_grid_rsp, parse_select_rsp, parse_generate_rsp, 
+    ask_gpt4v, parse_explore_rsp, parse_grid_rsp,
     parse_summary_rsp, parse_generate_graph, parse_post_see_rsp, parse_istrue_rsp
 )
 from utils import (print_with_color, draw_bbox_multi, encode_image, 
-                   draw_grid, crop_image, read_txt_files, read_txt_file
+                   draw_grid, crop_image, read_txt_files
 )
 
 
@@ -59,7 +60,9 @@ if len(device_list) == 1:
     print_with_color(f"Device selected: {device}", "yellow")
 else:
     print_with_color("Please choose the Android device to start demo by entering its ID:", "blue")
-    device = input()
+    device = input().strip()
+    if device not in device_list:
+        raise ValueError('Select an authorized device from the list above.')
 controller = AndroidController(device)
 
 def area_to_xy(area, subarea):
@@ -966,7 +969,7 @@ def E(vertex, action, uid = None, imagined = False):
 
 
 def other_app_function(app_name, task):
-    root_dir="./"
+    root_dir = Path(task_dir).parent.parent
     # execute another task in the app, as specified in the plan.
     print("New agent with app name: ", app_name, " and task: ", task)
     try:
@@ -974,7 +977,9 @@ def other_app_function(app_name, task):
         task = task+', after doing this, go back to the home screen of the phone'
         task = task.replace(" ", "_")
         # create a brand-new agent to execute the task
-        os.system(f"python scripts/task_executor.py --app {app_name} --root_dir {root_dir} --task_desc {task}")
+        launcher = Path(__file__).resolve().parents[1] / "run.py"
+        subprocess.run([sys.executable, str(launcher), "--app", app_name,
+                        "--root_dir", str(root_dir), "--task_desc", task], check=True)
         global act_history
         global round_count
         # return the information
@@ -984,7 +989,8 @@ def other_app_function(app_name, task):
         act_history += f"Round {round_count}: The task {task} in the app {app_name} has not been finished, please refine the plan accordingly.\n"
         round_count += 1
 
-def Test_Agent(task,task_name):
+def Test_Agent(task, task_name, *, root_dir=".", start_grid=False, app_name=None):
+    global task_complete, rows, cols
     global plan
     global current_vertex
     global dir_name 
@@ -1006,10 +1012,9 @@ def Test_Agent(task,task_name):
     global round_count
     global wrong_time
     
-    app=task_name.split("_")[0]
+    app = app_name or task_name.split("_")[0]
     global task_desc
     task_desc=task
-    root_dir="./"
     print("app:",app)
     print("task_desc:",task_desc)
     global configs
@@ -1019,13 +1024,10 @@ def Test_Agent(task,task_name):
 
 
     work_dir = os.path.join(root_dir, "tasks") #./tasks
-    if not os.path.exists(work_dir):
-        os.mkdir(work_dir)
+    os.makedirs(work_dir, exist_ok=True)
 
-    task_timestamp = int(time.time())
-    
-    dir_name = datetime.datetime.fromtimestamp(task_timestamp).strftime(f"task_{app}_%Y-%m-%d_%H-%M-%S")
-    
+    timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S_%f")
+    dir_name = f"task_{app}_{timestamp}"
     task_dir = os.path.join(work_dir, dir_name)
     os.mkdir(task_dir)
             
@@ -1173,7 +1175,7 @@ def Test_Agent(task,task_name):
     
     act_history = ""
     
-    grid_on = False
+    grid_on = start_grid
     
     Remind_thing = ""
     task_complete = False
@@ -1184,12 +1186,10 @@ def Test_Agent(task,task_name):
     
     act_plan(plan)
 
-
-if __name__ == "__main__":
-
     if task_complete:
         print_with_color("Task completed successfully", "yellow")
     elif round_count >= configs["MAX_ROUNDS"]:
         print_with_color("Task finished due to reaching max rounds", "yellow")
     else:
         print_with_color("Task finished unexpectedly", "red")
+    return task_complete

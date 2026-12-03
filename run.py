@@ -1,43 +1,31 @@
-#相当于是一个接口 调用task_executor
+"""Run an FPWC task on an authorized Android device."""
+
 import argparse
-import os
-
-from scripts.utils import print_with_color
-
-arg_desc = "AppAgent - deployment phase"
-#解析命令行参数
-parser = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=arg_desc)
-parser.add_argument("--app")
-parser.add_argument("--root_dir", default="./")
-parser.add_argument("--task_desc")
-parser.add_argument("--grid", default=0, type=int)
-
-#解析命令行参数,将结果转换为字典存储在args中
-args = vars(parser.parse_args())
-
-app = args["app"]
-root_dir = args["root_dir"]
-task_desc = args["task_desc"]
-grid = args["grid"]
-
-# task_desc = task_desc.replace(" ", "_")
-
-print_with_color("Welcome to the deployment phase of AppAgent!\nBefore giving me the task, you should first tell me "
-                 "the name of the app you want me to operate and what documentation base you want me to use. I will "
-                 "try my best to complete the task without your intervention. First, please enter the main interface "
-                 "of the app on your phone and provide the following information.", "yellow")
-
-if not app:#如果命令行中没输入app,则手动输入
-    print_with_color("What is the name of the target app?", "blue")
-    app = input()
-    app = app.replace(" ", "")
-
-if not task_desc: #如果命令行中没输入task_desc,则手动输入
-    print_with_color("What is the task description?", "blue")
-    task_desc = input()
-    task_desc = task_desc.replace(" ", "_")
+from pathlib import Path
+import sys
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--app", help="name of the app already open on the device")
+    parser.add_argument("--task_desc", help="task to perform in that app")
+    parser.add_argument("--root_dir", default=".", help="parent directory for task logs")
+    parser.add_argument("--grid", type=int, choices=(0, 1), default=0,
+                        help="start with grid-based interaction")
+    args = parser.parse_args()
+    app = (args.app or input("Target app: ")).strip()
+    task = (args.task_desc or input("Task description: ")).strip()
+    if not app or not task:
+        parser.error("provide both an app name and a task description")
+    if any(char in app for char in '/\\:*?"<>|') or any(ord(char) < 32 for char in app):
+        parser.error("the app name must be usable in a log directory name")
 
-#os.system()用于在命令行执行os命令
-os.system(f"python /home/yinxiaoran/data/PhoneAgent/OurAgent/Smartphone-Agent-world-model/scripts/task_executor.py --app {app} --root_dir {root_dir} --task_desc {task_desc} --grid {grid}")
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "scripts"))
+    from task_executor import Test_Agent
+
+    return 0 if Test_Agent(task, app, root_dir=args.root_dir,
+                           start_grid=bool(args.grid), app_name=app) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -28,9 +28,14 @@ The experiments use Python, an Android device with USB debugging enabled, and a 
 git clone https://github.com/CharmanY1n/FPWC.git
 cd FPWC
 python -m pip install -r requirements.txt
-python -m pip install openai
 ```
 
-The experiment configuration lives in [config.yaml](config.yaml). Select a model available at your endpoint and set its credentials locally. The published [launcher](run.py) and [configuration loader](scripts/config.py) reference paths on the original experiment machine. The device loop is defined in `Test_Agent` in the task executor and requires initialization before execution.
+Choose a vision-capable model and endpoint in [config.yaml](config.yaml). Set `OPENAI_API_KEY` in your shell. Open the target app on a dedicated test device, then run a task from the checkout:
+
+```bash
+python run.py --app Settings --task_desc "Open the display settings"
+```
+
+Use `python run.py --help` to list options without connecting a device. Each run writes its graph, plans and device observations under `tasks/`. The research executor runs model-generated Python on the host and sends screenshots to the configured endpoint. Use an isolated host and a test device with sample data.
 
 For benchmark evaluation, install [MobileAgentBench](https://github.com/MobileAgentBench/mobile-agent-bench), configure its device environment, and adapt the log and configuration paths in the [benchmark adapter](scripts/TestAgent.py) to your checkout.
