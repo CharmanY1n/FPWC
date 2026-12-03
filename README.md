@@ -1,65 +1,36 @@
+# FPWC
+
+**Foresighted Planning with World Model-Driven Code Execution** is a planning framework for Android device-control agents. It builds a graph of screens and transitions, plans a sequence of actions on that graph, and revises the plan when the device returns an unexpected screen.
+
+[Paper and citation](https://aclanthology.org/2025.findings-emnlp.213/) · [Conference video](https://aclanthology.org/2025.findings-emnlp.213.mp4) · [Demo](#demo)
+
+## Result
+
+In the paper’s simulated device-control evaluation, FPWC achieved a **44.4% relative improvement in task success rate** over the strongest baseline reported in that comparison. The paper also reports experiments on physical devices. [Evaluation tables and setup](https://aclanthology.org/2025.findings-emnlp.213.pdf)
+
+## Demo
+
 https://github.com/user-attachments/assets/dffb17d3-cf1c-40e0-ab53-5aaa5f88fe9f
-# World Model-Based Planning for Device-Control Agents
 
-## Quick Start
+[Open the recording in the repository](demo.mp4)
 
-This section will guide you on how to quickly use `gpt-4-vision-preview` as an agent to complete specific tasks for you on your Android app.
+## Follow an action through the code
 
-### Step 1. Prerequisites
+1. [Task executor](scripts/task_executor.py) builds the initial graph and plan, executes actions and uses new observations to revise them.
+2. [Android controller](scripts/and_controller.py) communicates with the device through ADB and retrieves screenshots and UI elements.
+3. [Prompts](scripts/prompts.py) and [model interface](scripts/model.py) specify what the planner sees and how its response is parsed.
 
-1. On your PC, download and install [Android Debug Bridge](https://developer.android.com/tools/adb) (adb) which is a
-   command-line tool that lets you communicate with your Android device from the PC.
+## Research setup
 
-2. Get an Android device and enable the USB debugging that can be found in Developer Options in Settings.
-
-3. Connect your device to your PC using a USB cable.
-
-4. Clone this repo and install the dependencies. All scripts in this project are written in Python 3 so make sure you
-   have installed it.
+The experiments use Python, an Android device with USB debugging enabled, and a vision-capable model endpoint. Install [Android Debug Bridge](https://developer.android.com/tools/adb), connect the device and check that `adb devices` lists it as authorized.
 
 ```bash
-cd Model-Based Planning for Device-Control Agents
-pip install -r requirements.txt
+git clone https://github.com/CharmanY1n/FPWC.git
+cd FPWC
+python -m pip install -r requirements.txt
+python -m pip install openai
 ```
 
-### 🤖 Step 2. Configure the Agent
+The experiment configuration lives in [config.yaml](config.yaml). Select a model available at your endpoint and set its credentials locally. The published [launcher](run.py) and [configuration loader](scripts/config.py) reference paths on the original experiment machine. The device loop is defined in `Test_Agent` in the task executor and requires initialization before execution.
 
-The Agent needs to be powered by a multi-modal model which can receive both text and visual inputs. During our experiment
-, we used `gpt-4-vision-preview` as the model to make decisions on how to take actions to complete a task on the smartphone.
-
-To configure your requests to GPT-4V, you should modify `config.yaml` in the root directory.
-There are two key parameters that must be configured to try AppAgent:
-1. OpenAI API key: you must purchase an eligible API key from OpenAI so that you can have access to GPT-4V.
-2. Request interval: this is the time interval in seconds between consecutive GPT-4V requests to control the frequency 
-of your requests to GPT-4V. Adjust this value according to the status of your account.
-
-Other parameters in `config.yaml` are well commented. Modify them as you need.
-
-### Run the Agent
-
-you can run `run.py` in the root directory. Follow the prompted instructions to enter the name of the app and provide the task description. Then, your agent will do the job for you. The agent will automatically create the world model and the associated plans, and revise them accordingly throughout the process.
-
-```bash
-python run.py
-```
-
-
-
-## Evaluation on MobileAgentBench
-
-This section provides a detailed guide on how to evaluate our proposed method using the MobileAgentBench framework.
-
-### Step 1: Build MobileAgentBench as a Python Library
-
-1. Clone [MobileAgentBench](https://github.com/MobileAgentBench/mobile-agent-bench) to your environment.
-
-2. Install the repository as Python library by following the installation instructions provided in the repository.
-
-### Step 2: Execute the TestAgent
-
-Once the test environment has been properly configured, execute the `TestAgent.py` script. The evaluation results will be generated and displayed automatically.
-
-
-
-
-
+For benchmark evaluation, install [MobileAgentBench](https://github.com/MobileAgentBench/mobile-agent-bench), configure its device environment, and adapt the log and configuration paths in the [benchmark adapter](scripts/TestAgent.py) to your checkout.
